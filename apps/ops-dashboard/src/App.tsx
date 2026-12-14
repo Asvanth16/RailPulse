@@ -18,6 +18,7 @@ function App() {
 
   const [currentPage, setCurrentPage] = useState<AppPage>("dashboard");
 
+  const [fromAlerts, setFromAlerts] = useState(false);
   const [selectedTrain, setSelectedTrain] = useState<LiveTrain | null>(null);
 
   useEffect(() => {
@@ -65,8 +66,9 @@ function App() {
         trainNumber={String(selectedTrain.train.trainNumber)}
         stationEva={selectedTrain.stationEva}
         initialTrain={selectedTrain}
+        backLabel={fromAlerts ? "Back to Dashboard" : "Back to Live Trains"}
         onBack={() => {
-          setCurrentPage("live-trains");
+          setCurrentPage(fromAlerts ? "dashboard" : "live-trains");
 
           setSelectedTrain(null);
         }}
@@ -91,6 +93,7 @@ function App() {
            * stationEva is part of the LiveTrain contract
            * and is required by Train Details.
            */
+          setFromAlerts(false);
           setSelectedTrain({
             ...train,
             stationEva: train.stationEva,
@@ -108,6 +111,11 @@ function App() {
 
   return (
     <OperationsDashboard
+      onOpenAlert={(train) => {
+        setFromAlerts(true);
+        setSelectedTrain(train);
+        setCurrentPage("train-details");
+      }}
       onNavigateToLiveTrains={() => setCurrentPage("live-trains")}
     />
   );

@@ -233,3 +233,46 @@ export interface RecentOperationalHistoryEntry
   extends OperationalHistoryEntry {
   category: string;
 }
+
+export interface StationNotice {
+  stationName: string;
+  stationEva: number;
+  kind: "DISRUPTION" | "ANNOUNCEMENT";
+  text: string;
+  trains: string[];
+}
+
+export interface OperationalAlertsResponse {
+  notices: StationNotice[];
+  stationCount: number;
+  unavailableStations: string[];
+  alerts: {
+    id: string;
+    status: "NEW" | "ACKNOWLEDGED" | "RESOLVED";
+    incidentId?: string;
+    acknowledgedBy?: string;
+    acknowledgedAt?: string;
+    resolvedBy?: string;
+    resolvedAt?: string;
+    stationName: string;
+    train: LiveTrain;
+    severity: "CRITICAL" | "WARNING";
+    issues: ("CANCELLATION" | "PLATFORM_CHANGE" | "DELAY")[];
+  }[];
+}
+
+export interface AlertHistoryPage {
+  incidents: {
+    id: string;
+    trainNumber: string;
+    stationEva: number;
+    stationName: string | null;
+    issues: string[];
+    acknowledgedAt: string;
+    acknowledgedBy: string;
+    resolvedAt: string | null;
+    resolvedBy: string | null;
+    clearedAt: string | null;
+  }[];
+  nextCursor: string | null;
+}

@@ -112,6 +112,7 @@ export type WebSocketEvent =
   | "train:delay_updated"
   | "train:platform_changed"
   | "train:cancelled"
+  | "operations:refreshed"
   | "alert:triggered";
 
 export interface SubscribeTrainPayload {

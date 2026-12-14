@@ -54,6 +54,24 @@ router.get(
 );
 
 router.get(
+  "/alerts/history",
+  authorize(...STAFF_ROLES),
+  operationsController.getAlertHistory,
+);
+
+router.post(
+  "/alerts/:id",
+  authorize(...STAFF_ROLES),
+  operationsController.handleOperationalAlert,
+);
+
+router.get(
+  "/alerts",
+  authorize(...STAFF_ROLES),
+  operationsController.getOperationalAlerts,
+);
+
+router.get(
   "/history",
   authorize(...STAFF_ROLES),
   operationsController.getRecentOperationalHistory,

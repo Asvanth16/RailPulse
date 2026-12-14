@@ -26,6 +26,7 @@ export class WebSocketManager {
     "train:delay_updated": 0,
     "train:platform_changed": 0,
     "train:cancelled": 0,
+    "operations:refreshed": 0,
     "alert:triggered": 0,
   };
 

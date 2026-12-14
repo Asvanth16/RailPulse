@@ -1,6 +1,8 @@
 import type {
   ApiResponse,
   OperationsOverview,
+  OperationalAlertsResponse,
+  AlertHistoryPage,
   SystemStatus,
   SchedulerStatus,
   WebSocketStatus,
@@ -71,6 +73,26 @@ export const operationsApi = {
   /* =========================
      Operations Overview
   ========================= */
+
+  async getAlertHistory(trainNumber: string, cursor?: string) {
+    const query = new URLSearchParams();
+    if (trainNumber) query.set("trainNumber", trainNumber);
+    if (cursor) query.set("cursor", cursor);
+    return request<ApiResponse<AlertHistoryPage>>(`/operations/alerts/history?${query}`);
+  },
+
+  async handleOperationalAlert(
+    id: string, action: "acknowledge" | "resolve", incidentId?: string,
+  ) {
+    return request<ApiResponse<null>>(`/operations/alerts/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify({ action, incidentId }),
+    });
+  },
+
+  async getOperationalAlerts() {
+    return request<ApiResponse<OperationalAlertsResponse>>("/operations/alerts");
+  },
 
   async getOverview(): Promise<ApiResponse<OperationsOverview>> {
     return request<ApiResponse<OperationsOverview>>("/operations/");

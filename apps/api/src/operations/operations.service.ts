@@ -1,3 +1,10 @@
+import { stationNotices } from "./station-notices";
+import { operationalIncidentRepository as incidents } from "../repositories/operational-incident.repository";
+import { ConflictError } from "../errors/ConflictError";
+import { webSocketPublisher } from "../realtime/websocket/websocket.publisher";
+import { stationAlerts } from "./operations-alerts";
+import type { AlertHistoryPage, OperationsAlertsResponse } from "./operations-alert.types";
+import { cacheService } from "../cache/cache.service";
 import { env } from "../config/env";
 
 import { LiveStopDto } from "../dto/live";
@@ -226,6 +233,99 @@ export const operationsService = {
   // Live Trains
   // =========================
 
+  async getOperationalAlerts(): Promise<OperationsAlertsResponse> {
+    const stations = await operationsMonitoredStationRepository.findEnabled();
+    const result: OperationsAlertsResponse = {
+      alerts: [],
+      notices: [],
+      stationCount: stations.length,
+      unavailableStations: [],
+    };
+
+    for (const station of stations) {
+      try {
+        // Never replace the scheduler's comparison snapshot on a dashboard read.
+        const key = `operations:alert-snapshot:${station.eva}`;
+        let stops = await liveTrainStateStore.getStationTrains(station.eva);
+        if (stops === null) {
+          const cached = await cacheService.get<LiveStopDto[]>(key);
+          if (cached) {
+            stops = cached;
+          } else {
+            const timetable = await liveTrainMonitor.getUniqueStationLiveTrains(station.eva);
+            stops = timetable.stops;
+            await cacheService.set(key, stops, 30);
+          }
+        }
+        result.alerts.push(...stationAlerts(station.name, stops));
+        result.notices.push(...stationNotices(station.name, stops));
+      } catch {
+        result.unavailableStations.push(station.name);
+      }
+    }
+
+    const records = await incidents.findActive(result.alerts.map(alert => alert.id));
+    const byKey = new Map(records.map(record => [record.activeKey, record]));
+    for (const alert of result.alerts) {
+      const row = byKey.get(alert.id);
+      if (!row) continue;
+      alert.incidentId = row.id;
+      alert.status = row.resolvedAt ? "RESOLVED" : "ACKNOWLEDGED";
+      alert.acknowledgedBy = [row.acknowledgedBy.firstName, row.acknowledgedBy.lastName].join(" ");
+      alert.acknowledgedAt = row.acknowledgedAt.toISOString();
+      if (row.resolvedBy && row.resolvedAt) {
+        alert.resolvedBy = [row.resolvedBy.firstName, row.resolvedBy.lastName].join(" ");
+        alert.resolvedAt = row.resolvedAt.toISOString();
+      }
+    }
+
+    result.alerts.sort((a, b) =>
+      Number(b.train.cancelled) - Number(a.train.cancelled) ||
+      Number(b.issues.includes("PLATFORM_CHANGE")) - Number(a.issues.includes("PLATFORM_CHANGE")),
+    );
+    return result;
+  },
+
+  async getAlertHistory(trainNumber?: string, cursor?: string): Promise<AlertHistoryPage> {
+    const limit = 20;
+    const [rows, stations] = await Promise.all([
+      incidents.history(trainNumber, cursor, limit + 1),
+      operationsMonitoredStationRepository.findAll(),
+    ]);
+    const names = new Map(stations.map(station => [station.eva, station.name]));
+    return {
+      incidents: rows.slice(0, limit).map(row => ({
+        id: row.id,
+        trainNumber: row.trainNumber,
+        stationEva: row.stationEva,
+        stationName: names.get(row.stationEva) ?? null,
+        issues: row.issues,
+        acknowledgedAt: row.acknowledgedAt.toISOString(),
+        acknowledgedBy: `${row.acknowledgedBy.firstName} ${row.acknowledgedBy.lastName}`,
+        resolvedAt: row.resolvedAt?.toISOString() ?? null,
+        resolvedBy: row.resolvedBy
+          ? `${row.resolvedBy.firstName} ${row.resolvedBy.lastName}`
+          : null,
+        clearedAt: row.clearedAt?.toISOString() ?? null,
+      })),
+      nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+    };
+  },
+
+  async handleOperationalAlert(
+    id: string, action: "acknowledge" | "resolve", userId: string, incidentId?: string,
+  ) {
+    const snapshot = await this.getOperationalAlerts();
+    const alert = snapshot.alerts.find(item => item.id === id);
+    if (!alert) throw new ConflictError("This alert is no longer available. Refresh the dashboard.");
+
+    const changed = action === "acknowledge"
+      ? alert.status === "NEW" && await incidents.acknowledge(alert, userId)
+      : alert.status === "ACKNOWLEDGED" && incidentId && await incidents.resolve(id, incidentId, userId);
+    if (!changed) throw new ConflictError("Alert status changed. Refresh the dashboard.");
+    webSocketPublisher.publishOperationsRefresh();
+  },
+
   async getLiveTrains(
     stationEva: number,
   ): Promise<OperationsLiveTrainsResponse> {
@@ -408,7 +508,7 @@ export const operationsService = {
       const stationTrains =
         await liveTrainStateStore.getStationTrains(stationEva);
 
-      const liveTrain = stationTrains.find(
+      const liveTrain = stationTrains?.find(
         (train) =>
           String(train.train.trainNumber).trim() === trainNumber.trim(),
       );

@@ -1,3 +1,4 @@
+import { operationalIncidentRepository } from "../src/repositories/operational-incident.repository";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { LiveTrain } from "../../ops-dashboard/src/types/operations.types";
@@ -22,9 +23,11 @@ const updatedAt = "2026-12-14T22:53:06.000Z";
 const identity = { trainNumber: "35876", stationEva: initial.stationEva, updatedAt };
 
 test("job snapshots and subsequent notifications produce one entry per change", async (t) => {
+  t.mock.method(operationalIncidentRepository, "clearMissing", async () => {});
   let previous = initial;
   let current = { ...initial, departureDelayMinutes: 7, actualPlatform: "1a" };
   const events: OperationsWebSocketEvent[] = [];
+  let refreshes = 0;
   const persisted: string[] = [];
   t.mock.method(operationsMonitoredStationRepository, "findEnabled", async () => [{ eva: initial.stationEva }]);
   t.mock.method(liveTrainStateStore, "getStationTrains", async () => [previous]);
@@ -35,7 +38,14 @@ test("job snapshots and subsequent notifications produce one entry per change", 
   t.mock.method(webSocketManager, "getServer", () => ({
     sockets: { adapter: { rooms: new Map() } },
     to: (room: string) => ({
-      emit(type: OperationsWebSocketEvent["type"], data: OperationsWebSocketEvent["data"]) {
+      emit(type: OperationsWebSocketEvent["type"] | "operations:refreshed", data?: OperationsWebSocketEvent["data"]) {
+        if (type === "operations:refreshed") {
+          assert.equal(room, "operations");
+          assert.equal(data, undefined);
+          assert.equal(previous, current);
+          refreshes++;
+          return;
+        }
         if (room === "operations") events.push({ type, data } as OperationsWebSocketEvent);
       },
     }),
@@ -46,6 +56,7 @@ test("job snapshots and subsequent notifications produce one entry per change", 
   await liveTrainUpdateJob.execute();
   current = { ...current, cancelled: false };
   await liveTrainUpdateJob.execute();
+  assert.equal(refreshes, 3);
   assert.deepEqual(events.map(event => event.type), [
     "train:updated", "train:delay_updated", "train:platform_changed",
     "train:updated", "train:cancelled", "train:updated", "train:cancelled",

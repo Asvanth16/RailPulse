@@ -13,6 +13,11 @@ import {
 import { WebSocketRooms } from "./websocket.rooms";
 
 export class WebSocketPublisher {
+  publishOperationsRefresh(): void {
+    webSocketManager.getServer().to(WebSocketRooms.operations()).emit("operations:refreshed");
+    webSocketManager.recordEvent("operations:refreshed");
+  }
+
   // =========================
   // Train Updated
   // =========================

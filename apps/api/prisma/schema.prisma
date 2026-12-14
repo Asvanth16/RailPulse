@@ -57,6 +57,8 @@ model User {
   recentSearches         RecentSearch[]
   alerts                 Alert[]
   notificationPreference NotificationPreference?
+  acknowledgedIncidents OperationalIncident[] @relation("AcknowledgedBy")
+  resolvedIncidents     OperationalIncident[] @relation("ResolvedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -419,4 +421,22 @@ model Alert {
   @@index([userId])
   @@index([journeyId])
   @@index([monitorStationEva])
+}
+
+// A cleared observation releases its unique key, retaining the audit record.
+model OperationalIncident {
+  id               String    @id @default(cuid())
+  activeKey        String?   @unique
+  stationEva       Int
+  trainNumber      String
+  issues           String[]
+  acknowledgedAt   DateTime  @default(now())
+  acknowledgedById String
+  acknowledgedBy   User      @relation("AcknowledgedBy", fields: [acknowledgedById], references: [id])
+  resolvedAt       DateTime?
+  resolvedById     String?
+  resolvedBy       User?     @relation("ResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+  clearedAt        DateTime?
+
+  @@index([stationEva, clearedAt])
 }

@@ -97,6 +97,11 @@ export function onSubscriptionError(
 // Operations Events
 // =========================
 
+export function onOperationsRefresh(handler: () => void): () => void {
+  socket.on("operations:refreshed", handler);
+  return () => { socket.off("operations:refreshed", handler); };
+}
+
 export function onOperationsEvent(
   handler: (event: OperationsWebSocketEvent) => void,
 ): () => void {

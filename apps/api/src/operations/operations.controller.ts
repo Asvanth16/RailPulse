@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 
+import type { AuthRequest } from "../middleware/auth.middleware";
 import { operationsService } from "./operations.service";
 
 export const operationsController = {
@@ -375,6 +376,39 @@ export const operationsController = {
   // =========================
   // Operational History
   // =========================
+
+  async getAlertHistory(req: Request, res: Response): Promise<void> {
+    const { trainNumber, cursor } = req.query;
+    if (
+      (trainNumber !== undefined &&
+        (typeof trainNumber !== "string" || !trainNumber.trim() || trainNumber.length > 64)) ||
+      (cursor !== undefined &&
+        (typeof cursor !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(cursor)))
+    ) {
+      res.status(400).json({ success: false, message: "Invalid train number or history cursor" });
+      return;
+    }
+    const data = await operationsService.getAlertHistory(trainNumber?.trim(), cursor);
+    res.json({ success: true, message: "Alert history retrieved", data });
+  },
+
+  async handleOperationalAlert(req: AuthRequest, res: Response): Promise<void> {
+    const { id } = req.params;
+    const { action, incidentId } = req.body ?? {};
+    if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id) ||
+        (action !== "acknowledge" && action !== "resolve") ||
+        (action === "resolve" && typeof incidentId !== "string")) {
+      res.status(400).json({ success: false, message: "Invalid alert action" });
+      return;
+    }
+    await operationsService.handleOperationalAlert(id, action, req.user!.userId, incidentId);
+    res.json({ success: true, message: "Alert updated", data: null });
+  },
+
+  async getOperationalAlerts(_req: Request, res: Response): Promise<void> {
+    const data = await operationsService.getOperationalAlerts();
+    res.json({ success: true, message: "Operational alerts retrieved", data });
+  },
 
   async getRecentOperationalHistory(
     _req: Request,

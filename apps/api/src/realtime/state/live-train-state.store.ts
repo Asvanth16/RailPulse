@@ -45,12 +45,9 @@ export class LiveTrainStateStore {
 
   async getStationTrains(
     stationEva: number,
-  ): Promise<LiveStopDto[]> {
-    return (
-      (await cacheService.get<LiveStopDto[]>(
-        this.stationKey(stationEva),
-      )) ?? []
-    );
+  ): Promise<LiveStopDto[] | null> {
+    // An empty snapshot clears the station's alerts. Only null is a cache miss.
+    return cacheService.get<LiveStopDto[]>(this.stationKey(stationEva));
   }
 
   async delete(trainNumber: string): Promise<void> {

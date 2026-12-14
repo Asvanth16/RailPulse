@@ -4,21 +4,25 @@ import { operationsApi } from "../api/operations.api";
 
 import type {
   OperationalUpdate,
+  LiveTrain,
   SystemStatus,
   SchedulerStatus,
   WebSocketStatus,
 } from "../types/operations.types";
 
+import OperationalAlerts from "../components/OperationalAlerts";
 import RecentOperationalUpdates from "../components/RecentOperationalUpdates";
 
 import { useOperationalUpdates } from "../hooks/useOperationalUpdates";
 import { useOperationsWebSocket } from "../hooks/useOperationsWebSocket";
 
 interface OperationsDashboardProps {
+  onOpenAlert: (train: LiveTrain) => void;
   onNavigateToLiveTrains: () => void;
 }
 
 function OperationsDashboard({
+  onOpenAlert,
   onNavigateToLiveTrains,
 }: OperationsDashboardProps) {
   const [system, setSystem] = useState<SystemStatus | null>(null);
@@ -327,6 +331,7 @@ function OperationsDashboard({
           Recent Operational Updates
           ========================= */}
 
+      <OperationalAlerts onOpen={onOpenAlert} />
       <RecentOperationalUpdates updates={visibleUpdates} />
     </div>
   );

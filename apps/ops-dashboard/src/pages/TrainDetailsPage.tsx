@@ -21,6 +21,7 @@ interface TrainDetailsPageProps {
 
   initialTrain: LiveTrain;
 
+  backLabel: string;
   onBack: () => void;
 }
 
@@ -28,6 +29,7 @@ function TrainDetailsPage({
   trainNumber,
   stationEva,
   initialTrain,
+  backLabel,
   onBack,
 }: TrainDetailsPageProps) {
   /*
@@ -271,7 +273,7 @@ function TrainDetailsPage({
 
           <p>Detailed operational information for this train.</p>
 
-          <button onClick={onBack}>Back to Live Trains</button>
+          <button onClick={onBack}>{backLabel}</button>
         </div>
       </header>
 

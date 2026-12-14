@@ -1,3 +1,5 @@
+import { operationalIncidentRepository } from "../../repositories/operational-incident.repository";
+import { stationAlerts } from "../../operations/operations-alerts";
 import { Job } from "./job.interface";
 
 import { operationsMonitoredStationRepository } from "../../repositories/operations-monitored-station.repository";
@@ -32,6 +34,7 @@ export class LiveTrainUpdateJob implements Job {
       `Found ${monitoredStations.length} monitored Operations stations.`,
     );
 
+    let snapshotsSaved = false;
     const processedTrains = new Set<string>();
 
     for (const station of monitoredStations) {
@@ -51,7 +54,7 @@ export class LiveTrainUpdateJob implements Job {
          * previous state for realtime change detection.
          */
         const previousStationTrains =
-          await liveTrainStateStore.getStationTrains(eva);
+          (await liveTrainStateStore.getStationTrains(eva)) ?? [];
 
         const previousTrainsByNumber = new Map<
           string,
@@ -436,6 +439,10 @@ export class LiveTrainUpdateJob implements Job {
          * This happens AFTER change detection.
          */
         await liveTrainStateStore.setStationTrains(eva, timetable.stops);
+        snapshotsSaved = true;
+        await operationalIncidentRepository.clearMissing(
+          eva, stationAlerts(station.name, timetable.stops).map(alert => alert.id),
+        );
 
         console.log(
           `📡 Published ${publishedTrains.size} unique trains at EVA ${eva}.`,
@@ -444,6 +451,9 @@ export class LiveTrainUpdateJob implements Job {
         console.error(`❌ Live train update failed for station ${eva}:`, error);
       }
     }
+
+    // Notify once per cycle, after the staff endpoint can read the snapshots.
+    if (snapshotsSaved) webSocketPublisher.publishOperationsRefresh();
 
     console.log(
       `📡 Live Train Update Job processed ${processedTrains.size} unique trains.`,
