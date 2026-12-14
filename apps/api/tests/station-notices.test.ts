@@ -24,3 +24,13 @@ test("excludes completed and blank messages and distinguishes delay causes from 
   ] }]);
   assert.deepEqual(notices.map(item => item.kind), ["DISRUPTION", "ANNOUNCEMENT"]);
 });
+
+test("links each grouped notice to complete snapshots at its own station", () => {
+  const first = { ...stop, destination: "Mainz Hbf", departureDelayMinutes: 8 };
+  const second = { ...stop, train: { ...train, trainNumber: "29532" } };
+  const elsewhere = { ...first, stationEva: 8000240, destination: "Wiesbaden Hbf" };
+  const [local, other] = stationNotices("Test station", [first, first, second, elsewhere]);
+  assert.deepEqual(local.affectedTrains, [first, second]);
+  assert.deepEqual(other.affectedTrains, [elsewhere]);
+  assert.equal(local.affectedTrains[0].messages[0].text, message.text);
+});

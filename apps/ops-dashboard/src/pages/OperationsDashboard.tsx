@@ -10,6 +10,7 @@ import type {
   WebSocketStatus,
 } from "../types/operations.types";
 
+import OperatorNotices from "../components/OperatorNotices";
 import OperationalAlerts from "../components/OperationalAlerts";
 import RecentOperationalUpdates from "../components/RecentOperationalUpdates";
 
@@ -331,6 +332,7 @@ function OperationsDashboard({
           Recent Operational Updates
           ========================= */}
 
+      <OperatorNotices />
       <OperationalAlerts onOpen={onOpenAlert} />
       <RecentOperationalUpdates updates={visibleUpdates} />
     </div>

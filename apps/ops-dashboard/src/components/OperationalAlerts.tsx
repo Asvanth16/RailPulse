@@ -149,7 +149,7 @@ export default function OperationalAlerts({ onOpen }: Props) {
       )}
       <AlertHistory />
     </section>
-    {data?.notices && <StationNotices data={data} stale={failed} />}
+    {data?.notices && <StationNotices data={data} stale={failed} onOpen={onOpen} />}
     </>
   );
 }

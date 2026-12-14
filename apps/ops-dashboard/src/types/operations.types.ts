@@ -240,6 +240,7 @@ export interface StationNotice {
   kind: "DISRUPTION" | "ANNOUNCEMENT";
   text: string;
   trains: string[];
+  affectedTrains?: LiveTrain[];
 }
 
 export interface OperationalAlertsResponse {
@@ -276,3 +277,39 @@ export interface AlertHistoryPage {
   }[];
   nextCursor: string | null;
 }
+
+export interface NoticeDraft {
+  title: string;
+  message: string;
+  kind: "DISRUPTION" | "ANNOUNCEMENT";
+  severity: "INFO" | "WARNING" | "CRITICAL";
+  stationEvas: number[];
+}
+
+type OperatorName = { firstName: string; lastName: string };
+
+export interface OperatorNotice extends NoticeDraft {
+  id: string;
+  version: number;
+  author: OperatorName;
+  createdAt: string;
+  publishedAt: string | null;
+  resolvedAt: string | null;
+  resolvedBy: OperatorName | null;
+}
+
+export interface NoticeBoard {
+  stations: Pick<OperationsMonitoredStation, "eva" | "name" | "isEnabled">[];
+  drafts: OperatorNotice[];
+  published: OperatorNotice[];
+  resolved: OperatorNotice[];
+}
+
+export type NoticeCommand =
+  | { action: "create"; draft: NoticeDraft }
+  | { action: "edit"; id: string; version: number; draft: NoticeDraft }
+  | { action: "publish" | "resolve" | "discard"; id: string; version: number };
+
+export type PublishedStationNotice = Pick<
+  OperatorNotice, "id" | "title" | "message" | "kind" | "severity"
+> & { publishedAt: string };

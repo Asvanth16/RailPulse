@@ -1,3 +1,4 @@
+import PublishedStationNotices from "../components/PublishedStationNotices";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { operationsApi } from "../api/operations.api";
@@ -276,6 +277,8 @@ function TrainDetailsPage({
           <button onClick={onBack}>{backLabel}</button>
         </div>
       </header>
+
+      <PublishedStationNotices key={resolvedStationEva} stationEva={resolvedStationEva} />
 
       {/* =========================
           Realtime

@@ -5,6 +5,7 @@ import { authorize } from "../middleware/authorize.middleware";
 import { UserRole } from "../generated/prisma/enums";
 
 import { operationsController } from "./operations.controller";
+import { listNotices, listStationNotices, changeNotice } from "./operator-notices";
 
 const router = Router();
 
@@ -22,6 +23,10 @@ router.use(authenticate);
 // ==========================
 
 router.get("/", authorize(...STAFF_ROLES), operationsController.getOverview);
+
+router.get("/notices/station/:stationEva", authorize(...STAFF_ROLES), listStationNotices);
+router.get("/notices", authorize(...STAFF_ROLES), listNotices);
+router.post("/notices", authorize(...STAFF_ROLES), changeNotice);
 
 router.get(
   "/system",

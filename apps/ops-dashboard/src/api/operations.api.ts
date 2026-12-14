@@ -1,5 +1,8 @@
 import type {
   ApiResponse,
+  NoticeBoard,
+  PublishedStationNotice,
+  NoticeCommand,
   OperationsOverview,
   OperationalAlertsResponse,
   AlertHistoryPage,
@@ -73,6 +76,20 @@ export const operationsApi = {
   /* =========================
      Operations Overview
   ========================= */
+
+  async getStationNotices(stationEva: number) {
+    return request<ApiResponse<PublishedStationNotice[]>>(
+      `/operations/notices/station/${stationEva}`,
+    );
+  },
+
+  async getNotices() {
+    return request<ApiResponse<NoticeBoard>>("/operations/notices");
+  },
+
+  async changeNotice(command: NoticeCommand) {
+    return request("/operations/notices", { method: "POST", body: JSON.stringify(command) });
+  },
 
   async getAlertHistory(trainNumber: string, cursor?: string) {
     const query = new URLSearchParams();

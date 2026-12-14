@@ -57,6 +57,8 @@ model User {
   recentSearches         RecentSearch[]
   alerts                 Alert[]
   notificationPreference NotificationPreference?
+  authoredNotices OperatorNotice[] @relation("NoticeAuthor")
+  resolvedNotices OperatorNotice[] @relation("NoticeResolver")
   acknowledgedIncidents OperationalIncident[] @relation("AcknowledgedBy")
   resolvedIncidents     OperationalIncident[] @relation("ResolvedBy")
 
@@ -439,4 +441,35 @@ model OperationalIncident {
   clearedAt        DateTime?
 
   @@index([stationEva, clearedAt])
+}
+
+enum OperatorNoticeKind {
+  DISRUPTION
+  ANNOUNCEMENT
+}
+
+enum OperatorNoticeSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model OperatorNotice {
+  id           String                 @id @default(cuid())
+  kind         OperatorNoticeKind
+  severity     OperatorNoticeSeverity
+  title        String
+  message      String
+  stationEvas  Int[]
+  authorId     String
+  author       User                   @relation("NoticeAuthor", fields: [authorId], references: [id])
+  version      Int                    @default(1)
+  createdAt    DateTime               @default(now())
+  publishedAt  DateTime?
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolvedBy   User?                  @relation("NoticeResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@index([authorId, publishedAt])
+  @@index([resolvedAt, publishedAt])
 }

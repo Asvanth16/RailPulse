@@ -13,11 +13,14 @@ export function stationNotices(stationName: string, stops: LiveStopDto[]): Stati
       const key = JSON.stringify([stop.stationEva, kind, text]);
       let notice = groups.get(key);
       if (!notice) {
-        notice = { stationName, stationEva: stop.stationEva, kind, text, trains: [] };
+        notice = { stationName, stationEva: stop.stationEva, kind, text, trains: [], affectedTrains: [] };
         groups.set(key, notice);
       }
       const label = [stop.train.category, stop.train.trainNumber].filter(Boolean).join(" ");
-      if (!notice.trains.includes(label)) notice.trains.push(label);
+      if (!notice.trains.includes(label)) {
+        notice.trains.push(label);
+        notice.affectedTrains.push(stop);
+      }
     }
   }
   return [...groups.values()];

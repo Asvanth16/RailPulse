@@ -1,3 +1,4 @@
+import PublishedStationNotices from "./PublishedStationNotices";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { operationsApi } from "../api/operations.api";
@@ -78,60 +79,30 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
   // Load stations
   // =========================
 
-  const loadStations = useCallback(async () => {
-    try {
-      setStationLoading(true);
-      setError(null);
-
-      /*
-       * Current station source.
-       *
-       * This can later be replaced with the proper
-       * station-master source without changing the
-       * live train UI.
-       */
-      const response = await operationsApi.searchStations("*");
-
-      const stationData = response.data
-        .filter(
-          (station) =>
-            Number.isInteger(station.eva) && station.name.trim() !== "",
-        )
-        .sort((a, b) => a.name.localeCompare(b.name));
-
-      setStations(stationData);
-
-      setSelectedStation((current) => {
-        if (current) {
-          const stillExists = stationData.find(
-            (station) => station.eva === current.eva,
-          );
-
-          if (stillExists) {
-            setStationSearchTerm(`${stillExists.name} (${stillExists.eva})`);
-
-            return stillExists;
-          }
-        }
-
-        const firstStation = stationData[0] ?? null;
-
-        if (firstStation) {
-          setStationSearchTerm(`${firstStation.name} (${firstStation.eva})`);
-        }
-
-        return firstStation;
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load stations");
-    } finally {
-      setStationLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
+    let active = true;
+    async function loadStations() {
+      try {
+        const response = await operationsApi.searchStations("*");
+        if (!active) return;
+        const available = response.data
+          .filter(station => Number.isInteger(station.eva) && station.name.trim())
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setStations(available);
+        const first = available[0];
+        if (first) {
+          setSelectedStation(first);
+          setStationSearchTerm(`${first.name} (${first.eva})`);
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load stations");
+      } finally {
+        if (active) setStationLoading(false);
+      }
+    }
     void loadStations();
-  }, [loadStations]);
+    return () => { active = false; };
+  }, []);
 
   // =========================
   // Filter station suggestions
@@ -174,7 +145,16 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
   // =========================
 
   function handleStationSelect(station: OperationsStation) {
-    setSelectedStation(station);
+    if (station.eva !== selectedStation?.eva) {
+      requestId.current++;
+      realtimeUpdatedAtRef.current = {};
+      setData(null);
+      setError(null);
+      setLoading(true);
+      setRefreshing(false);
+      setLastUpdatedAt(null);
+      setSelectedStation(station);
+    }
 
     setStationSearchTerm(`${station.name} (${station.eva})`);
 
@@ -185,76 +165,36 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
   // Load live trains
   // =========================
 
-  const loadTrains = useCallback(
-    async (initialLoad = false) => {
-      if (!selectedStation) {
-        return;
+  // Later requests supersede earlier responses, including on station switches.
+  const requestId = useRef(0);
+
+  const loadTrains = useCallback(() => {
+    if (!selectedStation) return;
+    const id = ++requestId.current;
+    return operationsApi.getLiveTrains(selectedStation.eva).then(response => {
+      if (id !== requestId.current) return;
+      setData(response.data);
+      setError(null);
+      setLastUpdatedAt(new Date().toISOString());
+    }).catch(err => {
+      if (id === requestId.current) {
+        setError(err instanceof Error ? err.message : "Failed to load live trains");
       }
-
-      try {
-        if (initialLoad) {
-          setLoading(true);
-        } else {
-          setRefreshing(true);
-        }
-
-        setError(null);
-
-        const response = await operationsApi.getLiveTrains(selectedStation.eva);
-
-        setData(response.data);
-
-        setLastUpdatedAt(new Date().toISOString());
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load live trains",
-        );
-      } finally {
-        if (initialLoad) {
-          setLoading(false);
-        } else {
-          setRefreshing(false);
-        }
+    }).finally(() => {
+      if (id === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
       }
-    },
-    [selectedStation],
-  );
-
-  // =========================
-  // Reload when station changes
-  // =========================
+    });
+  }, [selectedStation]);
 
   useEffect(() => {
-    if (!selectedStation) {
-      return;
-    }
-
-    /*
-     * Clear the previous station data
-     * while the new station is loading.
-     */
-    setData(null);
-
-    setLastUpdatedAt(null);
-
-    /*
-     * A new station has a different realtime event namespace.
-     * Discard timestamps from the previous station.
-     */
-    realtimeUpdatedAtRef.current = {};
-
-    void loadTrains(true);
-
-    /*
-     * Keep REST reconciliation as a fallback.
-     *
-     * WebSocket provides realtime updates.
-     * REST keeps the snapshot synchronized.
-     */
+    if (!selectedStation) return;
+    void loadTrains();
     const interval = window.setInterval(() => {
-      void loadTrains(false);
+      setRefreshing(true);
+      void loadTrains();
     }, 30_000);
-
     return () => {
       window.clearInterval(interval);
     };
@@ -465,7 +405,8 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
   // =========================
 
   async function handleRefresh() {
-    await loadTrains(false);
+    setRefreshing(true);
+    await loadTrains();
   }
 
   // =========================
@@ -557,7 +498,7 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
       <section>
         <h2>Live Trains</h2>
 
-        <p>No stations available.</p>
+        <p>{error ?? "No stations available."}</p>
       </section>
     );
   }
@@ -585,9 +526,10 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
       <section>
         <h2>Live Trains</h2>
 
+        <PublishedStationNotices key={selectedStation.eva} stationEva={selectedStation.eva} />
         <p>{error}</p>
 
-        <button onClick={() => void loadTrains(true)}>Retry</button>
+        <button onClick={() => { setLoading(true); void loadTrains(); }}>Retry</button>
       </section>
     );
   }
@@ -713,6 +655,8 @@ function LiveTrainMonitor({ onNavigateToTrainDetails }: LiveTrainMonitorProps) {
         Monitoring: <strong>{selectedStation.name}</strong> (EVA{" "}
         {selectedStation.eva})
       </p>
+
+      <PublishedStationNotices key={selectedStation.eva} stationEva={selectedStation.eva} />
 
       <p>Total live trains: {data?.count ?? 0}</p>
 

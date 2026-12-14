@@ -20,6 +20,7 @@ export interface StationNotice {
   kind: "DISRUPTION" | "ANNOUNCEMENT";
   text: string;
   trains: string[];
+  affectedTrains: LiveStopDto[];
 }
 
 export interface OperationsAlertsResponse {
