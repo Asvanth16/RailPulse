@@ -376,6 +376,19 @@ export const operationsController = {
   // Operational History
   // =========================
 
+  async getRecentOperationalHistory(
+    _req: Request,
+    res: Response,
+  ): Promise<void> {
+    const data = await operationsService.getRecentOperationalHistory();
+
+    res.status(200).json({
+      success: true,
+      message: "Recent operational history retrieved successfully",
+      data,
+    });
+  },
+
   async getTrainOperationalHistory(req: Request, res: Response): Promise<void> {
     const trainNumber = Array.isArray(req.params.trainNumber)
       ? req.params.trainNumber[0]

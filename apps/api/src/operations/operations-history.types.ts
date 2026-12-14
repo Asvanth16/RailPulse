@@ -27,3 +27,11 @@ export interface OperationsTrainHistoryResponse {
 
   history: OperationalHistoryDto[];
 }
+
+export interface RecentOperationalHistoryDto extends OperationalHistoryDto {
+  category: string;
+}
+
+export interface OperationsRecentHistoryResponse {
+  history: RecentOperationalHistoryDto[];
+}

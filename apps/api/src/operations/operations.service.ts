@@ -27,6 +27,7 @@ import {
 } from "./operations-station.types";
 
 import {
+  OperationsRecentHistoryResponse,
   OperationsTrainHistoryResponse,
   OperationalHistoryDto,
 } from "./operations-history.types";
@@ -371,6 +372,28 @@ export const operationsService = {
   // =========================
   // Operational History
   // =========================
+
+  async getRecentOperationalHistory(
+    limit = 10,
+  ): Promise<OperationsRecentHistoryResponse> {
+    const history = await operationalHistoryRepository.findRecent(limit);
+
+    return {
+      history: history.map((entry) => ({
+        id: entry.id,
+        trainNumber: entry.trainRun.journey.train.trainNumber,
+        trainRunId: entry.trainRunId,
+        category: entry.trainRun.journey.train.trainType,
+        type: entry.type,
+        previousValue: entry.previousValue,
+        currentValue: entry.currentValue,
+        message: entry.message,
+        occurredAt: entry.occurredAt.toISOString(),
+        createdAt: entry.createdAt.toISOString(),
+        stationEva: entry.stationEva,
+      })),
+    };
+  },
 
   async getTrainOperationalHistory(
     trainNumber: string,

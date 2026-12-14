@@ -11,6 +11,7 @@ import type {
   LiveTrainsResponse,
   LiveTrain,
   OperationalHistoryEntry,
+  RecentOperationalHistoryEntry,
 } from "../types/operations.types";
 
 const API_BASE_URL =
@@ -213,6 +214,16 @@ export const operationsApi = {
   /* =========================
      Operational History
   ========================= */
+
+  async getRecentOperationalHistory(): Promise<
+    ApiResponse<{
+      history: RecentOperationalHistoryEntry[];
+    }>
+  > {
+    return request<ApiResponse<{ history: RecentOperationalHistoryEntry[] }>>(
+      "/operations/history",
+    );
+  },
 
   async getTrainOperationalHistory(
     trainNumber: string,

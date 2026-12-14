@@ -187,7 +187,7 @@ export interface LiveTrainsResponse {
 ========================= */
 
 export type OperationalUpdateType =
-  "DELAY_CHANGED" | "PLATFORM_CHANGED" | "CANCELLED";
+  "DELAY_CHANGED" | "PLATFORM_CHANGED" | "CANCELLED" | "STATUS_CHANGED";
 
 export interface OperationalUpdate {
   id: string;
@@ -227,4 +227,9 @@ export interface OperationalHistoryEntry {
   createdAt: string;
 
   stationEva: number | null;
+}
+
+export interface RecentOperationalHistoryEntry
+  extends OperationalHistoryEntry {
+  category: string;
 }

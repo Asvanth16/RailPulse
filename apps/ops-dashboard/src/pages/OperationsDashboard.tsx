@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { operationsApi } from "../api/operations.api";
 
 import type {
+  OperationalUpdate,
   SystemStatus,
   SchedulerStatus,
   WebSocketStatus,
@@ -38,6 +39,10 @@ function OperationsDashboard({
 
   const [webSocketError, setWebSocketError] = useState<string | null>(null);
 
+  const [persistedUpdates, setPersistedUpdates] = useState<
+    OperationalUpdate[]
+  >([]);
+
   // =========================
   // Operational Updates
   // =========================
@@ -52,6 +57,14 @@ function OperationsDashboard({
   useOperationsWebSocket({
     onEvent: processRealtimeEvent,
   });
+
+  const visibleUpdates = [...updates, ...persistedUpdates]
+    .sort(
+      (first, second) =>
+        new Date(second.detectedAt).getTime() -
+        new Date(first.detectedAt).getTime(),
+    )
+    .slice(0, 10);
 
   // =========================
   // Dashboard refresh
@@ -69,9 +82,15 @@ function OperationsDashboard({
         operationsApi.getSystemStatus(),
         operationsApi.getSchedulerStatus(),
         operationsApi.getWebSocketStatus(),
+        operationsApi.getRecentOperationalHistory(),
       ]);
 
-      const [systemResult, schedulerResult, webSocketResult] = results;
+      const [
+        systemResult,
+        schedulerResult,
+        webSocketResult,
+        historyResult,
+      ] = results;
 
       // =========================
       // System
@@ -112,6 +131,29 @@ function OperationsDashboard({
           webSocketResult.reason instanceof Error
             ? webSocketResult.reason.message
             : "Failed to load WebSocket status",
+        );
+      }
+
+      // =========================
+      // Recent operational history
+      // =========================
+
+      if (historyResult.status === "fulfilled") {
+        setPersistedUpdates(
+          historyResult.value.data.history.map((entry) => ({
+            id: entry.id,
+            type:
+              entry.type === "CANCELLATION"
+                ? "CANCELLED"
+                : entry.type,
+            trainNumber: entry.trainNumber,
+            category: entry.category,
+            stationEva: entry.stationEva ?? 0,
+            previousValue: entry.previousValue,
+            currentValue: entry.currentValue,
+            message: entry.message,
+            detectedAt: entry.occurredAt,
+          })),
         );
       }
 
@@ -285,7 +327,7 @@ function OperationsDashboard({
           Recent Operational Updates
           ========================= */}
 
-      <RecentOperationalUpdates updates={updates} />
+      <RecentOperationalUpdates updates={visibleUpdates} />
     </div>
   );
 }

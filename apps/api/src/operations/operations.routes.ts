@@ -53,6 +53,12 @@ router.get(
   operationsController.getWebSocketEventStatus,
 );
 
+router.get(
+  "/history",
+  authorize(...STAFF_ROLES),
+  operationsController.getRecentOperationalHistory,
+);
+
 // ==========================
 // Any authenticated user (passengers included): read-only live data
 // ==========================

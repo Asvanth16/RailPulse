@@ -117,6 +117,28 @@ export const operationalHistoryRepository = {
     });
   },
 
+  async findRecent(limit: number) {
+    return prisma.operationalHistory.findMany({
+      include: {
+        trainRun: {
+          include: {
+            journey: {
+              include: {
+                train: true,
+              },
+            },
+          },
+        },
+      },
+
+      orderBy: {
+        occurredAt: "desc",
+      },
+
+      take: limit,
+    });
+  },
+
   async create(input: CreateOperationalHistoryInput) {
     const trainRun = await this.resolveTrainRun(
       input.trainNumber,
