@@ -27,7 +27,7 @@ export const recentSearchController = {
     res.json(searches);
   },
 
-  async delete(req: AuthRequest, res: Response) {
+  async delete(req: AuthRequest & { params: { id: string } }, res: Response) {
     const id = req.params.id;
 
     await recentSearchService.delete(req.user!.userId, id);

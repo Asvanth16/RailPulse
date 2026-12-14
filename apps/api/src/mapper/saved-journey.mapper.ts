@@ -1,4 +1,4 @@
-import { SavedJourney } from "../generated/prisma/models";
+import type { SavedJourney } from "../generated/prisma/client";
 import { SavedJourneyDto } from "../dto/saved-journey";
 
 export const savedJourneyMapper = {

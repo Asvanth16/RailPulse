@@ -1,4 +1,4 @@
-import { Alert } from "@prisma/client";
+import type { Alert } from "../../generated/prisma/client";
 
 import { LiveStopDto } from "../../dto/live";
 import {

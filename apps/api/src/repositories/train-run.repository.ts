@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { TrainRun } from "../generated/prisma/models";
+import type { TrainRun } from "../generated/prisma/client";
 import {
   CreateTrainRunInput,
   UpdateTrainRunInput,

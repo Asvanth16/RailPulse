@@ -7,6 +7,13 @@ import {
   UpdateTrainRunInput,
 } from "../validators/train-run.validator";
 
+const startedStatuses: readonly TrainRunStatus[] = [
+  TrainRunStatus.DEPARTED,
+  TrainRunStatus.IN_TRANSIT,
+  TrainRunStatus.ARRIVED,
+  TrainRunStatus.COMPLETED,
+];
+
 export const trainRunService = {
   async create(data: CreateTrainRunInput) {
     const journey = await trainRunRepository.findJourneyById(data.journeyId);
@@ -59,21 +66,14 @@ export const trainRunService = {
 
     const newStatus = data.status ?? trainRun.status;
 
-    if (
-      data.startedAt &&
-      ![
-        TrainRunStatus.DEPARTED,
-        TrainRunStatus.IN_TRANSIT,
-        TrainRunStatus.ARRIVED,
-        TrainRunStatus.COMPLETED,
-      ].includes(newStatus)
-    ) {
+    if (data.startedAt && !startedStatuses.includes(newStatus)) {
       throw new BadRequestError("startedAt can only be set after departure.");
     }
 
     if (
       data.completedAt &&
-      ![TrainRunStatus.ARRIVED, TrainRunStatus.COMPLETED].includes(newStatus)
+      newStatus !== TrainRunStatus.ARRIVED &&
+      newStatus !== TrainRunStatus.COMPLETED
     ) {
       throw new BadRequestError(
         "completedAt can only be set after arrival or completion.",

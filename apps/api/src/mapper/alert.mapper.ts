@@ -1,4 +1,4 @@
-import { Alert } from "../generated/prisma/models";
+import type { Alert } from "../generated/prisma/client";
 
 import { AlertDto } from "../dto/alert";
 

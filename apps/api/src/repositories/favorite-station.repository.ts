@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { FavoriteStation } from "../generated/prisma/models";
+import type { FavoriteStation } from "../generated/prisma/client";
 
 export const favoriteStationRepository = {
   async create(

@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { Schedule } from "../generated/prisma/models";
+import type { Schedule } from "../generated/prisma/client";
 import { CreateScheduleInput, UpdateScheduleInput } from "../validators/schedule.validator";
 
 export const scheduleRepository = {

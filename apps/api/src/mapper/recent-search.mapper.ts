@@ -1,4 +1,4 @@
-import { RecentSearch } from "../generated/prisma/models";
+import type { RecentSearch } from "../generated/prisma/client";
 import { RecentSearchDto } from "../dto/recent-search";
 
 export const recentSearchMapper = {

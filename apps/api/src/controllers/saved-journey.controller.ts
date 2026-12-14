@@ -54,7 +54,7 @@ export const savedJourneyController = {
   },
 
   async update(
-    req: AuthRequest,
+    req: AuthRequest & { params: { id: string } },
     res: Response,
     next: NextFunction,
   ) {
@@ -83,7 +83,7 @@ export const savedJourneyController = {
   },
 
   async delete(
-    req: AuthRequest,
+    req: AuthRequest & { params: { id: string } },
     res: Response,
     next: NextFunction,
   ) {

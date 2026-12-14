@@ -1,3 +1,4 @@
+import { NotFoundError } from "../errors/NotFoundError";
 import { ScheduleType } from "../generated/prisma/enums";
 import { ConflictError } from "../errors/ConflictError";
 import { BadRequestError } from "../errors/BadRequestError";

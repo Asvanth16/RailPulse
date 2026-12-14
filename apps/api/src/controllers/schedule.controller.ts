@@ -28,7 +28,7 @@ export const scheduleController = {
     }
   },
 
-  async getById(req: Request, res: Response, next: NextFunction) {
+  async getById(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const schedule = await scheduleService.getById(req.params.id);
 
@@ -41,7 +41,7 @@ export const scheduleController = {
     }
   },
 
-  async update(req: Request, res: Response, next: NextFunction) {
+  async update(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const schedule = await scheduleService.update(
         req.params.id,
@@ -57,7 +57,7 @@ export const scheduleController = {
     }
   },
 
-  async delete(req: Request, res: Response, next: NextFunction) {
+  async delete(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       await scheduleService.delete(req.params.id);
 

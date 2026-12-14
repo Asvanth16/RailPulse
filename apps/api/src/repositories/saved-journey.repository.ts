@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { SavedJourney } from "../generated/prisma/models";
+import type { SavedJourney } from "../generated/prisma/client";
 import { CreateSavedJourneyInput } from "../validators/saved-journey.validator";
 
 export const savedJourneyRepository = {

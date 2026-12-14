@@ -2,6 +2,7 @@ import { LiveMessageDto } from "./message.dto";
 import { LiveTrainDto } from "./train.dto";
 
 export interface LiveStopDto {
+  stopId?: string;
   stationEva: number;
 
   /**
@@ -48,6 +49,36 @@ export interface LiveStopDto {
    * Whether the stop is cancelled
    */
   cancelled: boolean;
+
+  /**
+   * Stations this train passed through before this stop,
+   * in journey order.
+   *
+   * Derived from the DB path field.
+   */
+  previousStations?: string[];
+
+  /**
+   * Stations this train will pass through after this stop,
+   * in journey order.
+   *
+   * Derived from the DB path field.
+   */
+  nextStations?: string[];
+
+  /**
+   * First station in the train's journey.
+   *
+   * Best-effort value derived from the DB path data.
+   */
+  origin?: string;
+
+  /**
+   * Final station in the train's journey.
+   *
+   * Best-effort value derived from the DB path data.
+   */
+  destination?: string;
 
   /**
    * Train information

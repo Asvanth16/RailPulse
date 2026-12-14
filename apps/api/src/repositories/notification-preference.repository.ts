@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { NotificationPreference } from "../generated/prisma/models";
+import type { NotificationPreference } from "../generated/prisma/client";
 
 import {
   CreateNotificationPreferenceInput,

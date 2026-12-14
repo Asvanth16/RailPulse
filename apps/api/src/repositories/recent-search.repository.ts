@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { RecentSearch } from "../generated/prisma/models";
+import type { RecentSearch } from "../generated/prisma/client";
 
 import { CreateRecentSearchInput } from "../validators/recent-search.validator";
 

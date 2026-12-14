@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { Station } from "../generated/prisma/models";
+import type { Station } from "../generated/prisma/client";
 import {
   CreateStationInput,
   UpdateStationInput,

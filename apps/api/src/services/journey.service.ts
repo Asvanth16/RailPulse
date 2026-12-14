@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { Journey } from "../generated/prisma/models";
+import type { Journey } from "../generated/prisma/client";
 import { NotFoundError } from "../errors/NotFoundError";
 import { BadRequestError } from "../errors/BadRequestError";
 import { journeyRepository } from "../repositories/journey.repository";

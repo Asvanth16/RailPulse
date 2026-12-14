@@ -1,4 +1,4 @@
-import { FavoriteStation } from "../generated/prisma/models";
+import type { FavoriteStation } from "../generated/prisma/client";
 import { FavoriteStationDto } from "../dto/favorite-station";
 
 export const favoriteStationMapper = {

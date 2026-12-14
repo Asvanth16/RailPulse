@@ -28,7 +28,7 @@ export const trainRunController = {
     }
   },
 
-  async getById(req: Request, res: Response, next: NextFunction) {
+  async getById(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const trainRun = await trainRunService.getById(req.params.id);
 
@@ -41,7 +41,7 @@ export const trainRunController = {
     }
   },
 
-  async update(req: Request, res: Response, next: NextFunction) {
+  async update(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const trainRun = await trainRunService.update(
         req.params.id,
@@ -57,7 +57,7 @@ export const trainRunController = {
     }
   },
 
-  async delete(req: Request, res: Response, next: NextFunction) {
+  async delete(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       await trainRunService.delete(req.params.id);
 

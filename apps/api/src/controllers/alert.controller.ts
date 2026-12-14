@@ -34,7 +34,7 @@ export const alertController = {
     res.json(alerts);
   },
 
-  async findById(req: AuthRequest, res: Response) {
+  async findById(req: AuthRequest & { params: { id: string } }, res: Response) {
     const alert = await alertService.findById(
       req.user!.userId,
       req.params.id,
@@ -43,7 +43,7 @@ export const alertController = {
     res.json(alert);
   },
 
-  async update(req: AuthRequest, res: Response) {
+  async update(req: AuthRequest & { params: { id: string } }, res: Response) {
     const parsed = updateAlertSchema.safeParse(req.body);
 
     if (!parsed.success) {
@@ -59,7 +59,7 @@ export const alertController = {
     res.json(alert);
   },
 
-  async delete(req: AuthRequest, res: Response) {
+  async delete(req: AuthRequest & { params: { id: string } }, res: Response) {
     await alertService.delete(
       req.user!.userId,
       req.params.id,

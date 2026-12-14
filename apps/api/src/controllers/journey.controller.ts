@@ -28,7 +28,7 @@ export const journeyController = {
     }
   },
 
-  async getById(req: Request, res: Response, next: NextFunction) {
+  async getById(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const journey = await journeyService.getJourneyById(req.params.id);
 
@@ -41,7 +41,7 @@ export const journeyController = {
     }
   },
 
-  async delete(req: Request, res: Response, next: NextFunction) {
+  async delete(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       await journeyService.deleteJourney(req.params.id);
 

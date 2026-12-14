@@ -17,7 +17,7 @@ function hasPlatformChanged(train: LiveTrain): boolean {
   );
 }
 
-function getPlatform(train: LiveTrain): number | null {
+function getPlatform(train: LiveTrain): string | number | null {
   if (train.actualPlatform !== undefined && train.actualPlatform !== null) {
     return train.actualPlatform;
   }

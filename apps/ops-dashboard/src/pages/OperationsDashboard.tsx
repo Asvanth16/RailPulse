@@ -6,13 +6,12 @@ import type {
   SystemStatus,
   SchedulerStatus,
   WebSocketStatus,
-  LiveTrainsResponse,
 } from "../types/operations.types";
 
-import AlertMonitor from "../components/AlertMonitor";
 import RecentOperationalUpdates from "../components/RecentOperationalUpdates";
 
 import { useOperationalUpdates } from "../hooks/useOperationalUpdates";
+import { useOperationsWebSocket } from "../hooks/useOperationsWebSocket";
 
 interface OperationsDashboardProps {
   onNavigateToLiveTrains: () => void;
@@ -29,8 +28,6 @@ function OperationsDashboard({
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
-  const [liveTrains, setLiveTrains] = useState<LiveTrainsResponse | null>(null);
-
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState<string | null>(null);
@@ -41,13 +38,20 @@ function OperationsDashboard({
 
   const [webSocketError, setWebSocketError] = useState<string | null>(null);
 
-  const [liveTrainsError, setLiveTrainsError] = useState<string | null>(null);
-
   // =========================
   // Operational Updates
   // =========================
 
-  const { updates, processSnapshot } = useOperationalUpdates();
+  const { updates, processRealtimeEvent } = useOperationalUpdates();
+
+  /*
+   * The backend already publishes operational changes to the Operations room.
+   * Subscribe on this page so the recent-updates panel receives them instead
+   * of waiting for a Live Trains snapshot that the dashboard never loads.
+   */
+  useOperationsWebSocket({
+    onEvent: processRealtimeEvent,
+  });
 
   // =========================
   // Dashboard refresh
@@ -60,17 +64,14 @@ function OperationsDashboard({
       setSystemError(null);
       setSchedulerError(null);
       setWebSocketError(null);
-      setLiveTrainsError(null);
 
       const results = await Promise.allSettled([
         operationsApi.getSystemStatus(),
         operationsApi.getSchedulerStatus(),
         operationsApi.getWebSocketStatus(),
-        operationsApi.getLiveTrains(),
       ]);
 
-      const [systemResult, schedulerResult, webSocketResult, liveTrainsResult] =
-        results;
+      const [systemResult, schedulerResult, webSocketResult] = results;
 
       // =========================
       // System
@@ -115,26 +116,6 @@ function OperationsDashboard({
       }
 
       // =========================
-      // Live Trains
-      // =========================
-
-      if (liveTrainsResult.status === "fulfilled") {
-        const trainsData = liveTrainsResult.value.data;
-
-        setLiveTrains(trainsData);
-
-        // Compare the new snapshot
-        // against the previous one.
-        processSnapshot(trainsData.trains);
-      } else {
-        setLiveTrainsError(
-          liveTrainsResult.reason instanceof Error
-            ? liveTrainsResult.reason.message
-            : "Failed to load live trains",
-        );
-      }
-
-      // =========================
       // Overall dashboard status
       // =========================
 
@@ -152,8 +133,7 @@ function OperationsDashboard({
     // Initial load
     loadDashboard();
 
-    // Existing dashboard refresh.
-    // DO NOT add another interval.
+    // Refresh dashboard system information.
     const interval = window.setInterval(loadDashboard, 30_000);
 
     return () => {
@@ -295,21 +275,9 @@ function OperationsDashboard({
         <div className="dashboard-card">
           <h2>Live Trains</h2>
 
-          {liveTrainsError ? (
-            <p className="error-message">{liveTrainsError}</p>
-          ) : liveTrains ? (
-            <>
-              <p className="large-number">{liveTrains.count}</p>
+          <p>Select a station to monitor live trains.</p>
 
-              <p>Currently monitored</p>
-
-              <button onClick={onNavigateToLiveTrains}>
-                View All Live Trains
-              </button>
-            </>
-          ) : (
-            <p>Loading live trains...</p>
-          )}
+          <button onClick={onNavigateToLiveTrains}>View Live Trains</button>
         </div>
       </section>
 
@@ -318,12 +286,6 @@ function OperationsDashboard({
           ========================= */}
 
       <RecentOperationalUpdates updates={updates} />
-
-      {/* =========================
-          Alerts
-          ========================= */}
-
-      <AlertMonitor />
     </div>
   );
 }

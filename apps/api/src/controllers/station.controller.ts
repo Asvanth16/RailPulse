@@ -29,7 +29,7 @@ export const stationController = {
     }
   },
 
-  async getById(req: Request, res: Response, next: NextFunction) {
+  async getById(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const station = await stationService.getStationById(req.params.id);
 
@@ -42,7 +42,7 @@ export const stationController = {
     }
   },
 
-  async update(req: Request, res: Response, next: NextFunction) {
+  async update(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const station = await stationService.updateStation(
         req.params.id,
@@ -59,7 +59,7 @@ export const stationController = {
     }
   },
 
-  async delete(req: Request, res: Response, next: NextFunction) {
+  async delete(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
       const station = await stationService.deleteStation(req.params.id);
 

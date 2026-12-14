@@ -1,4 +1,4 @@
-import { Station } from "../generated/prisma/models";
+import type { Station } from "../generated/prisma/client";
 import { ConflictError } from "../errors/ConflictError";
 import { NotFoundError } from "../errors/NotFoundError";
 import { stationRepository } from "../repositories/station.repository";

@@ -33,7 +33,7 @@ export class DeutscheBahnProvider {
       deutscheBahnClient.getPlan(evaNo, date, hour)
     );
 
-    return deutscheBahnMapper.mapTimetable(response);
+    return deutscheBahnMapper.mapTimetable(response, Number(evaNo), "plan");
   }
 
   async getFullChanges(
@@ -43,7 +43,7 @@ export class DeutscheBahnProvider {
       deutscheBahnClient.getFullChanges(evaNo)
     );
 
-    return deutscheBahnMapper.mapTimetable(response);
+    return deutscheBahnMapper.mapTimetable(response, Number(evaNo));
   }
 
   async getRecentChanges(
@@ -53,7 +53,7 @@ export class DeutscheBahnProvider {
       deutscheBahnClient.getRecentChanges(evaNo)
     );
 
-    return deutscheBahnMapper.mapTimetable(response);
+    return deutscheBahnMapper.mapTimetable(response, Number(evaNo));
   }
 
   private async execute<T>(
