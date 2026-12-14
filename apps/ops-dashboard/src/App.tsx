@@ -61,6 +61,7 @@ function App() {
   if (currentPage === "train-details" && selectedTrain) {
     return (
       <TrainDetailsPage
+        key={`${selectedTrain.stationEva}-${selectedTrain.train.trainNumber}`}
         trainNumber={String(selectedTrain.train.trainNumber)}
         stationEva={selectedTrain.stationEva}
         initialTrain={selectedTrain}

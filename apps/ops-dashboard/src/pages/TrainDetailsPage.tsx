@@ -5,9 +5,9 @@ import { operationsApi } from "../api/operations.api";
 import type {
   LiveTrain,
   OperationalHistoryEntry,
-  OperationalHistoryType,
 } from "../types/operations.types";
 
+import { applyTrainUpdate, startTrainRefresh } from "../utils/trainDetailsUpdates";
 import { getTrainOperationalStatus } from "../utils/trainStatus";
 
 import { useOperationsWebSocket } from "../hooks/useOperationsWebSocket";
@@ -49,6 +49,7 @@ function TrainDetailsPage({
 
   const [history, setHistory] = useState<OperationalHistoryEntry[]>([]);
 
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -58,8 +59,6 @@ function TrainDetailsPage({
   // =========================
   // Realtime
   // =========================
-
-  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   const [realtimeUpdatedAt, setRealtimeUpdatedAt] = useState<string | null>(
     null,
@@ -84,6 +83,7 @@ function TrainDetailsPage({
   // =========================
 
   const loadTrainDetails = useCallback(async () => {
+    const snapshot = trainRef.current;
     try {
       setLoading(true);
 
@@ -91,6 +91,9 @@ function TrainDetailsPage({
         trainNumber,
         resolvedStationEva,
       );
+
+      // A newer socket event or navigation supersedes this request.
+      if (snapshot !== trainRef.current) return;
 
       const nextTrain: LiveTrain = {
         ...response.data,
@@ -101,13 +104,9 @@ function TrainDetailsPage({
       trainRef.current = nextTrain;
 
       setTrain(nextTrain);
+      setRefreshFailed(false);
     } catch {
-      /*
-       * Do not discard the initial snapshot.
-       *
-       * The train was already visible in Live Trains, so the initial
-       * snapshot remains valid for display if the REST request fails.
-       */
+      if (snapshot === trainRef.current) setRefreshFailed(true);
     } finally {
       setLoading(false);
     }
@@ -123,11 +122,13 @@ function TrainDetailsPage({
 
       setHistoryError(null);
 
+      const lastUpdate = realtimeUpdatedAtRef.current;
       const response = await operationsApi.getTrainOperationalHistory(
         trainNumber,
         resolvedStationEva,
       );
 
+      if (lastUpdate !== realtimeUpdatedAtRef.current) return;
       setHistory(
         [...response.data.history].sort(
           (a, b) =>
@@ -147,347 +148,39 @@ function TrainDetailsPage({
   }, [trainNumber, resolvedStationEva]);
 
   // =========================
-  // Initial load
+  // Initial load and fallback polling
   // =========================
 
-  useEffect(() => {
-    const initialSnapshot: LiveTrain = {
-      ...initialTrain,
-
-      stationEva: resolvedStationEva,
-    };
-
-    trainRef.current = initialSnapshot;
-
-    setTrain(initialSnapshot);
-
-    realtimeUpdatedAtRef.current = null;
-
-    setRealtimeUpdatedAt(null);
-
-    /*
-     * Load the live snapshot before its history. The detail endpoint records
-     * an initial observation for an externally sourced train when needed;
-     * loading both requests in parallel could let the history request win the
-     * race and incorrectly render an empty state for the first 30 seconds.
-     */
-    void (async () => {
-      await loadTrainDetails();
-      await loadHistory();
-    })();
-
-    /*
-     * History is persisted by the backend realtime job. Refresh it
-     * periodically so events that occur while this page is open
-     * appear even when the page receives no specialized websocket
-     * event for that particular history entry.
-     */
-    const interval = window.setInterval(() => {
-      void loadHistory();
-    }, 30_000);
-
-    return () => {
-      window.clearInterval(interval);
-    };
-  }, [initialTrain, resolvedStationEva, loadTrainDetails, loadHistory]);
-
-  // =========================
-  // Realtime history helper
-  // =========================
-
-  const appendRealtimeHistory = useCallback(
-    (
-      type: OperationalHistoryType,
-      previousValue: string | null,
-      currentValue: string | null,
-      message: string,
-      occurredAt: string,
-    ) => {
-      const historyId = `realtime-${type}-${trainNumber}-${resolvedStationEva}-${occurredAt}`;
-
-      const entry: OperationalHistoryEntry = {
-        id: historyId,
-
-        trainNumber: String(trainNumber),
-
-        /*
-         * This entry is a temporary realtime representation. The
-         * persisted backend history replaces it on the next history
-         * refresh.
-         */
-        trainRunId: "realtime",
-
-        stationEva: resolvedStationEva,
-
-        type,
-
-        previousValue,
-
-        currentValue,
-
-        message,
-
-        occurredAt,
-
-        createdAt: occurredAt,
-      };
-
-      setHistory((currentHistory) => {
-        if (currentHistory.some((current) => current.id === historyId)) {
-          return currentHistory;
-        }
-
-        return [entry, ...currentHistory].sort(
-          (a, b) =>
-            new Date(b.occurredAt).getTime() -
-            new Date(a.occurredAt).getTime(),
-        );
-      });
-    },
-    [resolvedStationEva, trainNumber],
+  useEffect(
+    () => startTrainRefresh(
+      loadTrainDetails,
+      loadHistory,
+      () => realtimeUpdatedAtRef.current,
+    ),
+    [loadTrainDetails, loadHistory],
   );
 
   // =========================
   // Realtime events
   // =========================
 
-  const handleRealtimeEvent = useCallback(
-    (event: OperationsWebSocketEvent) => {
-      /*
-       * Only accept events for this train.
-       */
-      if (String(event.data.trainNumber) !== String(trainNumber)) {
-        return;
-      }
+  const handleRealtimeEvent = useCallback((event: OperationsWebSocketEvent) => {
+    const update = applyTrainUpdate(
+      trainRef.current,
+      event,
+      realtimeUpdatedAtRef.current,
+    );
+    if (!update) return;
 
-      /*
-       * Only accept events for this station.
-       */
-      if (event.data.stationEva !== resolvedStationEva) {
-        return;
-      }
-
-      const eventUpdatedAt = event.data.updatedAt;
-
-      const previousUpdatedAt = realtimeUpdatedAtRef.current;
-
-      /*
-       * Ignore stale/out-of-order events.
-       */
-      if (previousUpdatedAt && eventUpdatedAt <= previousUpdatedAt) {
-        return;
-      }
-
-      realtimeUpdatedAtRef.current = eventUpdatedAt;
-
-      setRealtimeUpdatedAt(eventUpdatedAt);
-
-      const previousTrain = trainRef.current;
-
-      // =========================
-      // Full update
-      // =========================
-
-      if (event.type === "train:updated") {
-        /*
-         * The full update is also used to detect actual arrival and
-         * actual departure transitions. Those transitions are stored
-         * as STATUS_CHANGED operational history entries by the backend.
-         */
-        if (
-          previousTrain.actualArrival !== event.data.actualArrival &&
-          event.data.actualArrival
-        ) {
-          appendRealtimeHistory(
-            "STATUS_CHANGED",
-            previousTrain.actualArrival ?? null,
-            event.data.actualArrival,
-            `Train ${trainNumber} arrived at station ${resolvedStationEva}.`,
-            eventUpdatedAt,
-          );
-        }
-
-        if (
-          previousTrain.actualDeparture !== event.data.actualDeparture &&
-          event.data.actualDeparture
-        ) {
-          appendRealtimeHistory(
-            "STATUS_CHANGED",
-            previousTrain.actualDeparture ?? null,
-            event.data.actualDeparture,
-            `Train ${trainNumber} departed from station ${resolvedStationEva}.`,
-            eventUpdatedAt,
-          );
-        }
-
-        const nextTrain: LiveTrain = {
-          ...previousTrain,
-
-          stationEva: resolvedStationEva,
-
-          train: {
-            ...previousTrain.train,
-
-            trainNumber: event.data.trainNumber,
-
-            category: event.data.category,
-          },
-
-          origin: event.data.origin ?? previousTrain.origin,
-          destination: event.data.destination ?? previousTrain.destination,
-          previousStations: event.data.previousStations ?? previousTrain.previousStations,
-          nextStations: event.data.nextStations ?? previousTrain.nextStations,
-
-          plannedArrival:
-            event.data.plannedArrival ?? previousTrain.plannedArrival,
-
-          actualArrival:
-            event.data.actualArrival ?? previousTrain.actualArrival,
-
-          plannedDeparture:
-            event.data.plannedDeparture ?? previousTrain.plannedDeparture,
-
-          actualDeparture:
-            event.data.actualDeparture ?? previousTrain.actualDeparture,
-
-          plannedPlatform:
-            event.data.plannedPlatform ?? previousTrain.plannedPlatform,
-
-          actualPlatform:
-            event.data.actualPlatform ?? previousTrain.actualPlatform,
-
-          arrivalDelayMinutes: event.data.arrivalDelayMinutes,
-
-          departureDelayMinutes: event.data.departureDelayMinutes,
-
-          cancelled: event.data.cancelled,
-        };
-
-        trainRef.current = nextTrain;
-
-        setTrain(nextTrain);
-
-        return;
-      }
-
-      // =========================
-      // Delay update
-      // =========================
-
-      if (event.type === "train:delay_updated") {
-        const previousDelay = Math.max(
-          previousTrain.arrivalDelayMinutes ?? 0,
-          previousTrain.departureDelayMinutes ?? 0,
-        );
-
-        const currentDelay = Math.max(
-          event.data.arrivalDelayMinutes ?? 0,
-          event.data.departureDelayMinutes ?? 0,
-        );
-
-        if (previousDelay !== currentDelay) {
-          appendRealtimeHistory(
-            "DELAY_CHANGED",
-            String(previousDelay),
-            String(currentDelay),
-            `Train ${trainNumber} delay changed from ${previousDelay} to ${currentDelay} minutes at station ${resolvedStationEva}.`,
-            eventUpdatedAt,
-          );
-        }
-
-        const nextTrain: LiveTrain = {
-          ...previousTrain,
-
-          stationEva: resolvedStationEva,
-
-          arrivalDelayMinutes: event.data.arrivalDelayMinutes,
-
-          departureDelayMinutes: event.data.departureDelayMinutes,
-        };
-
-        trainRef.current = nextTrain;
-
-        setTrain(nextTrain);
-
-        return;
-      }
-
-      // =========================
-      // Platform update
-      // =========================
-
-      if (event.type === "train:platform_changed") {
-        const previousPlatform =
-          previousTrain.actualPlatform ?? previousTrain.plannedPlatform ?? null;
-
-        const currentPlatform =
-          event.data.actualPlatform ?? event.data.plannedPlatform ?? null;
-
-        if (previousPlatform !== currentPlatform) {
-          appendRealtimeHistory(
-            "PLATFORM_CHANGED",
-            previousPlatform?.toString() ?? null,
-            currentPlatform?.toString() ?? null,
-            `Train ${trainNumber} platform changed from ${previousPlatform ?? "N/A"} to ${currentPlatform ?? "N/A"} at station ${resolvedStationEva}.`,
-            eventUpdatedAt,
-          );
-        }
-
-        const nextTrain: LiveTrain = {
-          ...previousTrain,
-
-          stationEva: resolvedStationEva,
-
-          plannedPlatform:
-            event.data.plannedPlatform ?? previousTrain.plannedPlatform,
-
-          actualPlatform:
-            event.data.actualPlatform ?? previousTrain.actualPlatform,
-        };
-
-        trainRef.current = nextTrain;
-
-        setTrain(nextTrain);
-
-        return;
-      }
-
-      // =========================
-      // Cancellation
-      // =========================
-
-      if (event.type === "train:cancelled") {
-        if (previousTrain.cancelled !== event.data.cancelled) {
-          appendRealtimeHistory(
-            event.data.cancelled ? "CANCELLATION" : "STATUS_CHANGED",
-            String(previousTrain.cancelled),
-            String(event.data.cancelled),
-            event.data.cancelled
-              ? `Train ${trainNumber} was cancelled at station ${resolvedStationEva}.`
-              : `Train ${trainNumber} is no longer cancelled at station ${resolvedStationEva}.`,
-            eventUpdatedAt,
-          );
-        }
-
-        const nextTrain: LiveTrain = {
-          ...previousTrain,
-
-          stationEva: resolvedStationEva,
-
-          cancelled: event.data.cancelled,
-        };
-
-        trainRef.current = nextTrain;
-
-        setTrain(nextTrain);
-      }
-    },
-    [
-      appendRealtimeHistory,
-      resolvedStationEva,
-      trainNumber,
-    ],
-  );
+    realtimeUpdatedAtRef.current = event.data.updatedAt;
+    setRealtimeUpdatedAt(event.data.updatedAt);
+    trainRef.current = update.train;
+    setTrain(update.train);
+    setRefreshFailed(false);
+    if (update.history.length) {
+      setHistory((current) => [...update.history, ...current]);
+    }
+  }, []);
 
   // =========================
   // Operations WebSocket
@@ -501,9 +194,7 @@ function TrainDetailsPage({
     onEvent: handleRealtimeEvent,
   });
 
-  useEffect(() => {
-    setRealtimeConnected(connected && subscribed);
-  }, [connected, subscribed]);
+  const realtimeConnected = connected && subscribed;
 
   // =========================
   // Status
@@ -598,6 +289,10 @@ function TrainDetailsPage({
 
         {realtimeUpdatedAt && (
           <p>Last realtime update: {formatDateTime(realtimeUpdatedAt)}</p>
+        )}
+
+        {refreshFailed && (
+          <p role="status">Showing the last known train details. Retrying automatically.</p>
         )}
 
         {websocketError && <p className="error-message">{websocketError}</p>}
